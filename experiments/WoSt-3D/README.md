@@ -14,6 +14,6 @@ python3 -m pip install -r requirements.txt
 
 - [Two-group audit](audit/README.md): a planar interface and Dirichlet walls, with an independent matrix-exponential solution. The historical maximum relative flux error across 48 entries was about 3.63%; differenced currents remained noisy.
 - [Single-group comparison](compare3/README.md): discrete walks, mirror WoS, WoSt and survival weighting. This is not a two-group eigenvalue benchmark.
-- [Q9](Q9/README.md): a full finite-volume solve and a conditional sphere check that uses the resulting field. Only the final balance check depends on the Q9 binary fields.
+- [IAEA-PWR-3D](Q9/README.md): a full finite-volume solve and a conditional sphere check that uses the resulting field. Only the final balance check depends on the IAEA-PWR-3D binary fields.
 
 These tests do not establish joint accuracy for arbitrary curved interfaces and mixed boundaries.

@@ -1,15 +1,17 @@
-"""NMCDESolver: run one Q9 case to a selected C++ backend."""
+"""NMCDESolver: run the IAEA-PWR-3D benchmark with a selected C++ backend."""
 
 import argparse
 import csv
 import json
 import math
-from pathlib import Path
 import subprocess
 import tempfile
 import time
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+CASE_NAME = "IAEA-PWR-3D"
+DEFAULT_INPUT = ROOT / "input/IAEA-PWR-3D_280.json"
 SOLVERS = {"wost": "WoStSolver", "wos": "WoSSolver", "drw": "DRWSolver"}
 
 
@@ -34,7 +36,10 @@ def build(name: str) -> Path:
     folder = ROOT / "build" / "cli"
     folder.mkdir(parents=True, exist_ok=True)
     binary = folder / name
-    sources = [src / f"{unit}.cpp" for unit in ("main", "Geometry", "Iteration", "Random", name)]
+    sources = [
+        src / f"{unit}.cpp"
+        for unit in ("main", "Geometry", "Iteration", "IAEAPWR3D", "Random", name)
+    ]
     if name != SOLVERS["drw"]:
         sources.append(src / "Sphere.cpp")
     files = [*sources, *include.glob("*.hpp"), Path(__file__)]
@@ -77,19 +82,75 @@ def profiles(folder: Path) -> float:
     return (final / previous) ** (1 / 20)
 
 
+def unique_fields(pairs: list) -> dict:
+    fields = {}
+    for key, value in pairs:
+        if key in fields:
+            raise ValueError(f"duplicate field: {key}")
+        fields[key] = value
+    return fields
+
+
+def load_input(path: Path) -> dict:
+    """Validate the entire case before applying any command-line overrides."""
+    data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_fields)
+    if not isinstance(data, dict):
+        raise TypeError("expected a JSON object")
+    required = {"case", "solver", "tip_cm", "histories", "seed"}
+    if missing := required - data.keys():
+        raise ValueError(f"missing fields: {', '.join(sorted(missing))}")
+    if extra := data.keys() - required:
+        raise ValueError(f"unknown fields: {', '.join(sorted(extra))}")
+    if data["case"] not in (CASE_NAME, "Q9"):
+        raise ValueError(f"only case {CASE_NAME} is supported")
+    data["case"] = CASE_NAME
+    if not isinstance(data["solver"], str):
+        raise TypeError("solver must be a string")
+    data["solver"] = solver_name(data["solver"])
+    for key in ("tip_cm", "histories", "seed"):
+        if type(data[key]) is not int:
+            raise TypeError(f"{key} must be an integer")
+    if data["tip_cm"] not in (280, 300):
+        raise ValueError("tip_cm must be 280 or 300")
+    validate_budget(data["histories"], data["seed"])
+    return data
+
+
+def validate_budget(histories: int, seed: int) -> None:
+    if not 1 <= histories <= 2147483647 or not 0 <= seed < 2**63:
+        raise ValueError("histories must be a positive int32 and seed a nonnegative int64")
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="3D two-group Monte Carlo neutron diffusion solver (Q9)"
+        description="3D two-group Monte Carlo neutron diffusion solver (IAEA-PWR-3D)"
     )
     parser.add_argument("--list-solvers", action="store_true")
-    parser.add_argument("--solver", type=solver_name, choices=SOLVERS, default="wost")
-    parser.add_argument("--tip", type=int, choices=[280, 300], default=280)
-    parser.add_argument("--histories", type=int, default=3072, help="initial histories per group")
-    parser.add_argument("--seed", type=int, default=271)
+    parser.add_argument(
+        "--input",
+        type=Path,
+        default=DEFAULT_INPUT,
+        help="IAEA-PWR-3D JSON file (default: input/IAEA-PWR-3D_280.json); explicit options override file values",
+    )
+    parser.add_argument("--solver", type=solver_name, choices=SOLVERS)
+    parser.add_argument("--tip", type=int, choices=[280, 300])
+    parser.add_argument("--histories", type=int, help="initial histories per group")
+    parser.add_argument("--seed", type=int)
     parser.add_argument("--output", type=Path, help="new output directory; must not already exist")
     args = parser.parse_args()
-    if not 1 <= args.histories <= 2147483647 or not 0 <= args.seed < 2**63:
-        parser.error("histories must be a positive int32 and seed a nonnegative int64")
+    if args.list_solvers:
+        return args
+    try:
+        config = load_input(args.input)
+    except (OSError, TypeError, ValueError, argparse.ArgumentTypeError) as exc:
+        parser.error(f"{args.input}: {exc}")
+    for option in ("solver", "tip", "histories", "seed"):
+        if getattr(args, option) is None:
+            setattr(args, option, config["tip_cm" if option == "tip" else option])
+    try:
+        validate_budget(args.histories, args.seed)
+    except ValueError as exc:
+        parser.error(str(exc))
     if args.output and args.output.exists():
         parser.error("output directory already exists; refusing to overwrite")
     return args
@@ -128,21 +189,29 @@ def main() -> None:
     name = SOLVERS[args.solver]
     exe = build(name)
     folder = create_output(args, name)
+    effective = {
+        "case": CASE_NAME,
+        "tip_cm": args.tip,
+        "solver": args.solver,
+        "histories": args.histories,
+        "seed": args.seed,
+    }
+    (folder / "input.json").write_text(json.dumps(effective, indent=2) + "\n", encoding="utf-8")
     print(folder, flush=True)
     wall = run_backend(exe, args, folder)
     lines = (folder / "run.log").read_text().splitlines()
-    result = dict(
-        solver=name,
-        case="Q9",
-        tip_cm=args.tip,
-        histories=args.histories,
-        generations=GENERATIONS,
-        seed=args.seed,
-        k_eff=profiles(folder),
-        wall_s=wall,
-        cpu_s=float(lines[-1].split()[0]),
-        peak_MiB=int(lines[-2].split()[1]) / 1024,
-    )
+    result = {
+        "solver": name,
+        "case": CASE_NAME,
+        "tip_cm": args.tip,
+        "histories": args.histories,
+        "generations": GENERATIONS,
+        "seed": args.seed,
+        "k_eff": profiles(folder),
+        "wall_s": wall,
+        "cpu_s": float(lines[-1].split()[0]),
+        "peak_MiB": int(lines[-2].split()[1]) / 1024,
+    }
     text = json.dumps(result, indent=2, allow_nan=False)
     (folder / "summary.json").write_text(text + "\n")
     print(text)

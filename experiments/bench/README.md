@@ -1,6 +1,6 @@
 # Two-group control variate: accuracy and serial cost
 
-This is the [planar audit](../WoSt-3D/audit/README.md), not the Q9 eigenproblem. Eight points include the interface center and an off-axis location. All outer faces have prescribed flux, so the walk uses interior spheres. Generate the audit reference tables and raw data before running the analysis.
+This is the [planar audit](../WoSt-3D/audit/README.md), not the IAEA-PWR-3D eigenproblem. Eight points include the interface center and an off-axis location. All outer faces have prescribed flux, so the walk uses interior spheres. Generate the audit reference tables and raw data before running the analysis.
 
 ```sh
 (cd ../WoSt-3D/audit && sh run.sh)

@@ -2,7 +2,7 @@
 
 Run `sh run.sh` with Linux, g++ and NumPy. `sh summarize.sh` only reprocesses existing samples. Outputs are overwritten. No precomputed solution is loaded.
 
-The local box is [0,10] × [−10,10]² cm, reflecting at x = 0 and zero elsewhere. Solve `−0.4 Δφ + 0.085 φ = 0.02` at (0,0,0), (2.5,2.5,−5) and (7.5,5,2.5). This is not the full Q9 problem.
+The local box is [0,10] × [−10,10]² cm, reflecting at x = 0 and zero elsewhere. Solve `−0.4 Δφ + 0.085 φ = 0.02` at (0,0,0), (2.5,2.5,−5) and (7.5,5,2.5). This is not the full IAEA-PWR-3D problem.
 
 | ID | Method | Parameter |
 |---|---|---|

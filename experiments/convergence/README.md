@@ -1,6 +1,6 @@
 # Convergence and cost at a common error threshold
 
-The historical study has two parts: a single-group problem with an analytical reference and a two-group Q9 comparison against a 2.5 cm finite-volume solution. The latter is a numerical reference, not ground truth. Results below document prior runs; output files are not distributed with the source.
+The historical study has two parts: a single-group problem with an analytical reference and a two-group IAEA-PWR-3D comparison against a 2.5 cm finite-volume solution. The latter is a numerical reference, not ground truth. Results below document prior runs; output files are not distributed with the source.
 
 ## Estimators and timing
 
@@ -50,7 +50,7 @@ The [three-point problem](../WoSt-3D/compare3/README.md) uses absolute RMSE. Sev
 
 ## Reproduction
 
-Use Linux, g++, Python 3 and NumPy from a scratch copy of this directory with the parent layout intact. Q9 statistics require a local `../WoSt-Q9/variance/Profiles.csv` with the reference profiles. The fixed-source study does not.
+Use Linux, g++, Python 3 and NumPy from a scratch copy of this directory with the parent layout intact. IAEA-PWR-3D statistics require a local `../WoSt-Q9/variance/Profiles.csv` with the reference profiles. The fixed-source study does not.
 
 [qrun.py](qrun.py) compiles [the legacy baseline](../WoSt-Q9/variance/pair.cpp) three times. The default walk uses ray clipping; `REFERENCE_MIRROR` and `REFERENCE_DRW` select the other two walks. `CHECKPOINT_INTERVAL=10` enables all four checkpoints without changing the standalone default of 20. Use `--build-only DIR` to skip the sweep.
 

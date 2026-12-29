@@ -1,4 +1,5 @@
 #include "Iteration.hpp"
+#include "IAEAPWR3D.hpp"
 #include "Solver.hpp"
 #include "Material.hpp"
 #include "Random.hpp"
@@ -13,10 +14,9 @@ Statistics stats;
 
 namespace {
 // A detector batch covers four heights, each with fast, thermal and power channels.
-constexpr int channels_per_height = 3;
-constexpr int height_count = 76;
-constexpr int normalization_batches = 6;
+using iaea_pwr_3d::channels_per_height;
 constexpr int batch_width = 4 * channels_per_height;
+static_assert(iaea_pwr_3d::height_count * channels_per_height % batch_width == 0);
 constexpr int bucket_count = 8 * 8 * 20;
 
 struct Ray {
@@ -28,10 +28,6 @@ struct Ray {
 Point random_displacement(double r) {
     double z = uniform01() * 2 - 1, b = r * std::sqrt(1 - z * z), a = uniform01() * 2 * pi;
     return {b * std::cos(a), b * std::sin(a), r * z};
-}
-
-double guide(Point p) {
-    return std::max(.12, 1 - (sq(p.x) + sq(p.y)) / sq(180.)) * std::sin(pi * (p.z - 8) / 364);
 }
 
 // Match two fast-group Green events in overlapping balls. Average over the two
@@ -61,15 +57,13 @@ struct PairingTable {
 
 // A negative batch ID samples the global normalization, not a detector.
 void initialize_global(Ray &ray) {
-    do {
-        ray.position = {150 * uniform01(), 150 * uniform01(), 20 + 340 * uniform01()};
-    } while (!in_fuel(ray.position.x, ray.position.y, ray.position.z));
+    ray.position = iaea_pwr_3d::sample_fuel();
     ray.weights[0] = 1;
 }
 
 bool propagate(Ray &ray, bool initial, int channels, PairingTable &table,
                std::vector<Ray> &survivors, int survivor_count) {
-    double prior = initial ? 1. : guide(ray.position);
+    double prior = initial ? 1. : iaea_pwr_3d::guide(ray.position);
     double multiplier;
     int material;
     if (!fly(ray.position, 1, material)) {
@@ -143,13 +137,8 @@ Launch launch_detector(Ray &ray, int first_response) {
     int selected = int(uniform01() * count);
     for (int channel = 0; channel < count; channel++) {
         int id = first_response + channel, response_type = id % channels_per_height;
-        double z = 2.5 + 5 * (id / channels_per_height);
-        origins[channel] = {40, 40, z};
-        if (response_type == 2) {
-            if (z < 20 || z > 360) {
-                continue;
-            }
-            origins[channel] = {30 + 20 * uniform01(), 30 + 20 * uniform01(), z};
+        if (!iaea_pwr_3d::sample_detector(id, origins[channel])) {
+            continue;
         }
         int material;
         if (response_type && !fly(origins[channel], 1, material)) {
@@ -229,7 +218,7 @@ struct Population {
         total = squared_sum = 0;
         for (int index = 0; index < size; index++) {
             Ray &ray = survivors[index];
-            double h = guide(ray.position);
+            double h = iaea_pwr_3d::guide(ray.position);
             for (int channel = 0; channel < channels; channel++) {
                 ray.weights[channel] *= h;
             }
@@ -356,7 +345,8 @@ int run_batch(Population &population, int first_response, int generations) {
 int solve(int histories, int generations) {
     stats = {};
     Population population(histories);
-    for (int first = -normalization_batches; first < height_count * channels_per_height;
+    for (int first = -iaea_pwr_3d::normalization_batches;
+         first < iaea_pwr_3d::height_count * channels_per_height;
          first += first < 0 ? 1 : batch_width) {
         const int status = run_batch(population, first, generations);
         if (status) {

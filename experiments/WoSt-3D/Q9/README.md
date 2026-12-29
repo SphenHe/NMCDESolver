@@ -1,4 +1,4 @@
-# Q9: IAEA 11-A1 finite-volume and local sphere checks
+# IAEA-PWR-3D: IAEA 11-A1 finite-volume and local sphere checks
 
 Run `bash run.sh` here with g++, Python 3, NumPy, SciPy and Matplotlib. It replaces local outputs. [core.cpp](core.cpp) takes spacing, tip height and relaxation factor; adding `ref` doubles the axial spacing. The final log line reports k, iterations, maximum unrelaxed correction and CPU seconds. Binary fields are generated locally.
 

@@ -1,4 +1,4 @@
-"""Build independent legacy baselines and optionally run the Q9 budget sweep."""
+"""Build independent legacy baselines and optionally run the IAEA-PWR-3D budget sweep."""
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor

@@ -1,0 +1,7 @@
+{
+  "case": "IAEA-PWR-3D",
+  "tip_cm": 280,
+  "solver": "wost",
+  "histories": 3072,
+  "seed": 271
+}

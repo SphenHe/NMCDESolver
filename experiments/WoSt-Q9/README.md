@@ -1,4 +1,4 @@
-# Reverse Q9 experiments
+# Reverse IAEA-PWR-3D experiments
 
 For a single supported case use the [project CLI](../../README.md). This directory preserves the experimental implementations and batch commands. The solver does not read finite-volume fluxes. Historical error analysis and plotting **do** require separately supplied `Profiles.csv` tables in the relevant working directories. They are not included in a source checkout.
 

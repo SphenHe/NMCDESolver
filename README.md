@@ -1,6 +1,6 @@
 # NMCDESolver
 
-NMCDESolver estimates the effective multiplication factor, axial fluxes and relative assembly power for the **three-dimensional, two-group Q9 neutron diffusion benchmark**. It supports two rod-tip positions (280 and 300 cm). It is not a general geometry reader or a neutron transport code.
+NMCDESolver estimates the effective multiplication factor, axial fluxes and relative assembly power for the **IAEA-PWR-3D** (IAEA 11-A1), a three-dimensional, two-group pressurized water reactor diffusion benchmark. It supports two rod-tip positions (280 and 300 cm). It is not a general geometry reader or a neutron transport code.
 
 ## Quick start
 
@@ -24,6 +24,29 @@ python3 -m unittest discover -s tests -v
 
 The default case uses a 280 cm tip, 3,072 initial histories **per group** and seed 271. The driver runs 40 generations. Continuous backends use a 0.05 cm interface tolerance. Six global batches estimate fuel-volume averages `Zg`; 19 detector groups estimate 228 responses. The eigenvalue estimate is `(Z40/Z20)^(1/20)`. The algorithm samples global integrals even though it does not store a full flux field.
 
+## IAEA-PWR-3D input files
+
+Without `--input`, the CLI reads [IAEA-PWR-3D_280.json](input/IAEA-PWR-3D_280.json). For the other rod position, use [IAEA-PWR-3D_300.json](input/IAEA-PWR-3D_300.json). Copy either file to define a run. All five keys are required; duplicate or unknown keys are rejected.
+
+| JSON key | Accepted values | CLI override |
+|---|---|---|
+| `case` | `"IAEA-PWR-3D"` | Fixed benchmark |
+| `tip_cm` | 280 or 300 | `--tip` |
+| `solver` | `"wost"`, `"wos"`, `"drw"` or the full backend name | `--solver` |
+| `histories` | Integer from 1 to 2147483647 per group | `--histories` |
+| `seed` | Integer from 0 to 9223372036854775807 | `--seed` |
+
+Older snapshots with `"case": "Q9"` remain readable. New snapshots and summaries always use `IAEA-PWR-3D`.
+
+The CLI validates the file first, then applies explicit overrides. The output directory is never part of the input. For example, run from the repository root and replay using the saved settings:
+
+```sh
+python3 main.py --input input/IAEA-PWR-3D_300.json --solver wos --seed 0 --output output/example
+python3 main.py --input output/example/input.json --output output/replay
+```
+
+The JSON describes a run, not a new physical model. [IAEAPWR3D.cpp](src/IAEAPWR3D.cpp) defines the fuel sampling, detector locations and guiding function. Geometry, material coefficients and the 40-generation schedule remain fixed. The standalone binaries still use positional arguments.
+
 ## Standalone C++ build
 
 To build all three executables without Python, use [CMake](CMakeLists.txt) 3.16+ with Make or Ninja:
@@ -42,6 +65,7 @@ Each run prints a fresh directory under `output/<backend>/`. Use `--output PATH`
 
 | File | Contents |
 |---|---|
+| `input.json` | Effective input after CLI overrides, ready for replay |
 | `summary.json` | Case, seed, budget, eigenvalue, wall and CPU seconds, peak resident memory in MiB. Compilation is excluded. |
 | `profiles.csv` | Generation 40 fast flux, thermal flux and relative p3 power at 76 heights |
 | `raw.csv` | Unnormalized responses at generations 10, 20, 30 and 40 |

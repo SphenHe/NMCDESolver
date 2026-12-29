@@ -44,7 +44,7 @@ for raw in (0, 1):
     fig.suptitle(
         "Relative p3 power: six independent runs"
         if raw
-        else "Q9: axial flux and relative power at two rod positions",
+        else "IAEA-PWR-3D: axial flux and relative power at two rod positions",
         fontsize=20,
         y=0.98,
     )
