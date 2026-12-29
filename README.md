@@ -1,0 +1,50 @@
+# NMCDESolver
+
+NMCDESolver estimates the effective multiplication factor, axial fluxes and relative assembly power for the **three-dimensional, two-group Q9 neutron diffusion benchmark**. It supports two rod-tip positions (280 and 300 cm). It is not a general geometry reader or a neutron transport code.
+
+## Quick start
+
+Use Linux, Python 3.9+ and g++ with C++17 support. Run from this directory. The solver and regression tests need only the Python standard library and compiler; no precomputed fields or downloaded data are required.
+
+```sh
+python3 main.py --list-solvers
+python3 main.py --solver wost --tip 280 --histories 3072 --seed 271
+python3 main.py --solver wos --tip 300
+python3 main.py --solver drw --tip 280
+python3 -m unittest discover -s tests -v
+```
+
+[The CLI](main.py) compiles the selected backend into `build/` on first use and rebuilds it when its source or headers change. Names are case-insensitive. All three use the same [geometry](solvers/geometry.hpp) and [reverse iteration](solvers/iteration.hpp).
+
+| Option | Backend | How it handles the domain |
+|---|---|---|
+| `wost` (default) | [WoStSolver](solvers/WoStSolver.cpp) | [Continuous walks](solvers/sphere.hpp) with ray clipping at reflecting planes |
+| `wos` | [WoSSolver](solvers/WoSSolver.cpp) | The same continuous kernel with mirror extension instead of clipping |
+| `drw` | [DRWSolver](solvers/DRWSolver.cpp) | [Six-neighbor walks](solvers/grid.hpp) on 5 cm cells, without continuous-event pairing |
+
+The default case uses a 280 cm tip, 3,072 initial histories **per group** and seed 271. The driver runs 40 generations. Continuous backends use a 0.05 cm interface tolerance. Six global batches estimate fuel-volume averages `Zg`; 19 detector groups estimate 228 responses. The eigenvalue estimate is `(Z40/Z20)^(1/20)`. The algorithm samples global integrals even though it does not store a full flux field.
+
+## Output and tests
+
+Each run prints a fresh directory under `output/<backend>/`. Use `--output PATH` to supply a new directory. Existing directories are never overwritten.
+
+| File | Contents |
+|---|---|
+| `summary.json` | Case, seed, budget, eigenvalue, wall and CPU seconds, peak resident memory in MiB. Compilation is excluded. |
+| `profiles.csv` | Generation 40 fast flux, thermal flux and relative p3 power at 76 heights |
+| `raw.csv` | Unnormalized responses at generations 10, 20, 30 and 40 |
+| `run.log` | Resampling and resource diagnostics |
+
+[Regression tests](tests/test_solvers.py) build three legacy baselines in a temporary directory and compare 936 records per backend byte for byte (280 cm, 768 histories per group, seed 43568). This checks consistency, not physical accuracy or convergence. Compiler and library differences may change floating-point results.
+
+## Research and reproducibility
+
+Start with the [experiment guide](experiments/README.md) or the [convergence study](experiments/convergence/README.md). Generated data, figures, binaries and local reference tables are excluded by [.gitignore](.gitignore). Historical reports describe prior runs, not bundled data. Some historical analyses need external finite-volume profiles in addition to the listed Python packages. Do not run batch scripts over results you want to keep.
+
+## Reading the code
+
+1. Start at `main()` in [main.py](main.py). It selects a backend, builds it if necessary, runs it in a fresh output directory and normalizes the resulting records.
+2. Each backend includes one `fly()` implementation, then [iteration.hpp](solvers/iteration.hpp). Read `run_batch()` first: the first generation starts from `initialize_global()` or `launch_detector()`. Later generations call `propagate()` on resampled endpoints.
+3. `Population` owns the current particles and cumulative weights. It normalizes scores, writes checkpoints and diagnostics, and resamples for the next generation. Changing the order of random draws can break seeded comparisons even if the distribution stays the same.
+
+Use `clang-format` with the project style for C++, `ruff format` for Python and `shfmt -ln bash -i 4` for shell scripts. Format source files only, not generated copies under the experiment directories.
