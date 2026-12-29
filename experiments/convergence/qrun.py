@@ -8,7 +8,7 @@ import subprocess
 import time
 
 ROOT = Path(__file__).resolve().parent
-SOURCE = ROOT.parent / "WoSt-Q9/variance/pair.cpp"
+SOURCE = ROOT.parent / "WoSt-IAEA-PWR-3D/variance/pair.cpp"
 VARIANTS = {"star": [], "mirror": ["-DREFERENCE_MIRROR"], "drw": ["-DREFERENCE_DRW"]}
 
 

@@ -1,7 +1,7 @@
 import numpy as np
 from pathlib import Path
 
-for file in Path("../Q9").glob("2.5_*.bin"):
+for file in Path("../IAEA-PWR-3D").glob("2.5_*.bin"):
     h = 2.5
     shape = (152, 68, 68)
     n = np.prod(shape)

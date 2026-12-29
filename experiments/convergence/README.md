@@ -4,13 +4,13 @@ The historical study has two parts: a single-group problem with an analytical re
 
 ## Estimators and timing
 
-In [the original program](../WoSt-Q9/variance/pair.cpp), IDs −6 through −1 sample the fuel-volume mean `Zg` of `T^g f`. If the dominant mode prevails, `Zg ≈ C k^g`, so the code estimates k from `(Z40/Z20)^(1/20)`. Nonnegative IDs cover 76 heights and three channels. Each generation uses its own normalization, with an additional 0.135 divisor for fluxes. Adjacent generations are correlated. The procedure samples global integrals rather than inferring k from one local measurement.
+In [the original program](../WoSt-IAEA-PWR-3D/variance/pair.cpp), IDs −6 through −1 sample the fuel-volume mean `Zg` of `T^g f`. If the dominant mode prevails, `Zg ≈ C k^g`, so the code estimates k from `(Z40/Z20)^(1/20)`. Nonnegative IDs cover 76 heights and three channels. Each generation uses its own normalization, with an additional 0.135 divisor for fluxes. Adjacent generations are correlated. The procedure samples global integrals rather than inferring k from one local measurement.
 
 On an i7-3720QM, four single-threaded jobs ran concurrently in shuffled order, compiled with g++ `-O3 -march=native -std=c++17`. CPU covers six global batches and 19 detector groups. Wall time excludes queuing, compilation and Python analysis. Peak RSS is the process VmHWM. N is initial histories per group. For each channel divide the sum of squared differences by the sum of squared reference values over 76 heights. Average these ratios across channels and runs, take the square root and multiply by 100. This excludes k and is not a pointwise upper bound. `sd` uses the reference norm, unlike the earlier variance study. `mean_error` still contains sampling noise.
 
 - **WoSt:** paired reverse estimator with additional generation 10 and 30 checkpoints.
 - **Mirror WoS:** disables Neumann ray clipping and uses symmetry. Interface handling, sharing and pairing are unchanged.
-- **DRW:** six neighbors on 5 cm cells with harmonic internal faces, reflecting self-loops, Robin leakage and removal as in the [FVM rows](../WoSt-Q9/reverse/ref/core.cpp). Centerline queries select one of four neighbors; p3 samples uniformly. No continuous-event pairing or density sharing. The grid and implementation were not exhaustively optimized.
+- **DRW:** six neighbors on 5 cm cells with harmonic internal faces, reflecting self-loops, Robin leakage and removal as in the [FVM rows](../WoSt-IAEA-PWR-3D/reverse/ref/core.cpp). Centerline queries select one of four neighbors; p3 samples uniformly. No continuous-event pairing or density sharing. The grid and implementation were not exhaustively optimized.
 
 ## Budget and generation sweep
 
@@ -50,9 +50,9 @@ The [three-point problem](../WoSt-3D/compare3/README.md) uses absolute RMSE. Sev
 
 ## Reproduction
 
-Use Linux, g++, Python 3 and NumPy from a scratch copy of this directory with the parent layout intact. IAEA-PWR-3D statistics require a local `../WoSt-Q9/variance/Profiles.csv` with the reference profiles. The fixed-source study does not.
+Use Linux, g++, Python 3 and NumPy from a scratch copy of this directory with the parent layout intact. IAEA-PWR-3D statistics require a local `../WoSt-IAEA-PWR-3D/variance/Profiles.csv` with the reference profiles. The fixed-source study does not.
 
-[qrun.py](qrun.py) compiles [the legacy baseline](../WoSt-Q9/variance/pair.cpp) three times. The default walk uses ray clipping; `REFERENCE_MIRROR` and `REFERENCE_DRW` select the other two walks. `CHECKPOINT_INTERVAL=10` enables all four checkpoints without changing the standalone default of 20. Use `--build-only DIR` to skip the sweep.
+[qrun.py](qrun.py) compiles [the legacy baseline](../WoSt-IAEA-PWR-3D/variance/pair.cpp) three times. The default walk uses ray clipping; `REFERENCE_MIRROR` and `REFERENCE_DRW` select the other two walks. `CHECKPOINT_INTERVAL=10` enables all four checkpoints without changing the standalone default of 20. Use `--build-only DIR` to skip the sweep.
 
 ```sh
 g++ -O3 -march=native -std=c++17 sweep.cpp -o sweep && ./sweep > fixed.csv

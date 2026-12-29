@@ -6,7 +6,7 @@ import statistics as st
 import math
 
 root = Path(__file__).resolve().parent
-v = root / "WoSt-Q9/variance"
+v = root / "WoSt-IAEA-PWR-3D/variance"
 out = root / "results"
 out.mkdir(exist_ok=True)
 

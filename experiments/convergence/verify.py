@@ -4,7 +4,7 @@ import csv
 import os
 
 os.chdir(Path(__file__).resolve().parent)
-profiles = np.loadtxt("../WoSt-Q9/variance/Profiles.csv", delimiter=",", skiprows=1)
+profiles = np.loadtxt("../WoSt-IAEA-PWR-3D/variance/Profiles.csv", delimiter=",", skiprows=1)
 rng = np.random.default_rng(4566)
 rows = []
 runs = []
