@@ -14,15 +14,27 @@ python3 main.py --solver drw --tip 280
 python3 -m unittest discover -s tests -v
 ```
 
-[The CLI](main.py) compiles the selected backend into `build/` on first use and rebuilds it when its source or headers change. Names are case-insensitive. All three use the same [geometry](solvers/geometry.hpp) and [reverse iteration](solvers/iteration.hpp).
+[The CLI](main.py) compiles the selected backend with g++ into `build/cli/` on first use and rebuilds it when its sources or headers change. Names are case-insensitive. All three use the same [geometry](src/Geometry.cpp) and [reverse iteration](src/Iteration.cpp).
 
 | Option | Backend | How it handles the domain |
 |---|---|---|
-| `wost` (default) | [WoStSolver](solvers/WoStSolver.cpp) | [Continuous walks](solvers/sphere.hpp) with ray clipping at reflecting planes |
-| `wos` | [WoSSolver](solvers/WoSSolver.cpp) | The same continuous kernel with mirror extension instead of clipping |
-| `drw` | [DRWSolver](solvers/DRWSolver.cpp) | [Six-neighbor walks](solvers/grid.hpp) on 5 cm cells, without continuous-event pairing |
+| `wost` (default) | [WoStSolver](src/WoStSolver.cpp) | Clip a ray at the first reflecting plane and restart there |
+| `wos` | [WoSSolver](src/WoSSolver.cpp) | Mirror the full step across the symmetry planes |
+| `drw` | [DRWSolver](src/DRWSolver.cpp) | Six-neighbor walks on 5 cm cells, without continuous-event pairing |
 
 The default case uses a 280 cm tip, 3,072 initial histories **per group** and seed 271. The driver runs 40 generations. Continuous backends use a 0.05 cm interface tolerance. Six global batches estimate fuel-volume averages `Zg`; 19 detector groups estimate 228 responses. The eigenvalue estimate is `(Z40/Z20)^(1/20)`. The algorithm samples global integrals even though it does not store a full flux field.
+
+## Standalone C++ build
+
+To build all three executables without Python, use [CMake](CMakeLists.txt) 3.16+ with Make or Ninja:
+
+```sh
+cmake -S . -B build/native -DCMAKE_BUILD_TYPE=Release
+cmake --build build/native --parallel
+build/native/WoStSolver 280 768 40 43568
+```
+
+The arguments are tip height, histories per group, generations (40) and seed. The executable writes raw CSV to stdout and diagnostics to stderr. Use the Python CLI for normalized profiles and JSON summaries. Its build cache is separate from the CMake build.
 
 ## Output and tests
 
@@ -44,7 +56,9 @@ Start with the [experiment guide](experiments/README.md) or the [convergence stu
 ## Reading the code
 
 1. Start at `main()` in [main.py](main.py). It selects a backend, builds it if necessary, runs it in a fresh output directory and normalizes the resulting records.
-2. Each backend includes one `fly()` implementation, then [iteration.hpp](solvers/iteration.hpp). Read `run_batch()` first: the first generation starts from `initialize_global()` or `launch_detector()`. Later generations call `propagate()` on resampled endpoints.
+2. [main.cpp](src/main.cpp) parses the backend arguments and calls `solve()` in [Iteration.cpp](src/Iteration.cpp). In `run_batch()`, the first generation starts from `initialize_global()` or `launch_detector()`. Later generations call `propagate()` on resampled endpoints.
 3. `Population` owns the current particles and cumulative weights. It normalizes scores, writes checkpoints and diagnostics, and resamples for the next generation. Changing the order of random draws can break seeded comparisons even if the distribution stays the same.
+
+4. Each executable links one implementation of [the walk interface](include/Solver.hpp). WoS and WoSt share [sphere sampling and interface handling](src/Sphere.cpp), but each computes its own endpoint. See [Material.hpp](include/Material.hpp) for coefficients and [Random.cpp](src/Random.cpp) for radial sampling.
 
 Use `clang-format` with the project style for C++, `ruff format` for Python and `shfmt -ln bash -i 4` for shell scripts. Format source files only, not generated copies under the experiment directories.

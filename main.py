@@ -28,17 +28,21 @@ def solver_name(value: str) -> str:
 
 
 def build(name: str) -> Path:
-    """Recompile when the entry point or any shared header changes."""
-    src = ROOT / "solvers"
-    folder = ROOT / "build"
-    folder.mkdir(exist_ok=True)
+    """Build one backend directly with g++, without requiring CMake."""
+    src = ROOT / "src"
+    include = ROOT / "include"
+    folder = ROOT / "build" / "cli"
+    folder.mkdir(parents=True, exist_ok=True)
     binary = folder / name
-    files = [src / (name + ".cpp"), *src.glob("*.hpp")]
+    sources = [src / f"{unit}.cpp" for unit in ("main", "Geometry", "Iteration", "Random", name)]
+    if name != SOLVERS["drw"]:
+        sources.append(src / "Sphere.cpp")
+    files = [*sources, *include.glob("*.hpp"), Path(__file__)]
     if not binary.exists() or any(p.stat().st_mtime_ns > binary.stat().st_mtime_ns for p in files):
         with tempfile.TemporaryDirectory(dir=folder) as tmp:
             exe = Path(tmp) / name
             subprocess.run(
-                ["g++", "-std=c++17", "-O3", "-march=native", str(files[0]), "-o", str(exe)],
+                ["g++", "-std=c++17", "-O3", "-march=native", "-I", include, *sources, "-o", exe],
                 check=True,
             )
             exe.replace(binary)

@@ -1,4 +1,17 @@
-#pragma once
+#include "Iteration.hpp"
+#include "Solver.hpp"
+#include "Material.hpp"
+#include "Random.hpp"
+#include <algorithm>
+#include <cmath>
+#include <iomanip>
+#include <iostream>
+#include <vector>
+
+namespace nmc {
+Statistics stats;
+
+namespace {
 // A detector batch covers four heights, each with fast, thermal and power channels.
 constexpr int channels_per_height = 3;
 constexpr int height_count = 76;
@@ -12,15 +25,13 @@ struct Ray {
     int root;
 };
 
-long long shared = 0, starts = 0;
-
 Point random_displacement(double r) {
-    double z = uniform01() * 2 - 1, b = r * sqrt(1 - z * z), a = uniform01() * 2 * M_PI;
-    return {b * cos(a), b * sin(a), r * z};
+    double z = uniform01() * 2 - 1, b = r * std::sqrt(1 - z * z), a = uniform01() * 2 * pi;
+    return {b * std::cos(a), b * std::sin(a), r * z};
 }
 
 double guide(Point p) {
-    return max(.12, 1 - (sq(p.x) + sq(p.y)) / sq(180.)) * sin(M_PI * (p.z - 8) / 364);
+    return std::max(.12, 1 - (sq(p.x) + sq(p.y)) / sq(180.)) * std::sin(pi * (p.z - 8) / 364);
 }
 
 // Match two fast-group Green events in overlapping balls. Average over the two
@@ -32,11 +43,11 @@ struct Event {
 };
 
 inline double density(Point p, Point x, double R) {
-    double d = sqrt(sq(x.x - p.x) + sq(x.y - p.y) + sq(x.z - p.z));
-    return d >= R ? 0. : sinh(sqrt(.02) * (R - d)) / (max(1.e-12, d) * sinh(sqrt(.02) * R));
+    double d = std::sqrt(sq(x.x - p.x) + sq(x.y - p.y) + sq(x.z - p.z));
+    return d >= R ? 0.
+                  : std::sinh(std::sqrt(.02) * (R - d)) /
+                        (std::max(1.e-12, d) * std::sinh(std::sqrt(.02) * R));
 }
-
-long paired_events = 0;
 
 // Pairing is local to a generation. Only read an event when its slot is marked pending.
 struct PairingTable {
@@ -44,7 +55,7 @@ struct PairingTable {
     Event events[bucket_count];
 
     PairingTable() {
-        fill_n(pending, bucket_count, -1);
+        std::fill_n(pending, bucket_count, -1);
     }
 };
 
@@ -56,8 +67,8 @@ void initialize_global(Ray &ray) {
     ray.weights[0] = 1;
 }
 
-bool propagate(Ray &ray, bool initial, int channels, PairingTable &table, vector<Ray> &survivors,
-               int survivor_count) {
+bool propagate(Ray &ray, bool initial, int channels, PairingTable &table,
+               std::vector<Ray> &survivors, int survivor_count) {
     double prior = initial ? 1. : guide(ray.position);
     double multiplier;
     int material;
@@ -65,13 +76,14 @@ bool propagate(Ray &ray, bool initial, int channels, PairingTable &table, vector
         return false;
     }
     multiplier = (material <= 3 ? .02 : .04) / absorption[material] * 4.5 / prior;
-    double radius =
-               material <= 3
-                   ? min({boundary_distance(ray.position, true), ray.position.x, ray.position.y})
-                   : 0,
-           scaled_radius = radius * sqrt(.02);
-    if (continuous && scaled_radius > .001 && uniform01() > scaled_radius / sinh(scaled_radius)) {
-        Point center = ray.position, d = random_displacement(radial(scaled_radius) / sqrt(.02));
+    double radius = material <= 3 ? std::min({boundary_distance(ray.position, true), ray.position.x,
+                                              ray.position.y})
+                                  : 0,
+           scaled_radius = radius * std::sqrt(.02);
+    if (continuous && scaled_radius > .001 &&
+        uniform01() > scaled_radius / std::sinh(scaled_radius)) {
+        Point center = ray.position,
+              d = random_displacement(radial(scaled_radius) / std::sqrt(.02));
         ray.position = {center.x + d.x, center.y + d.y, center.z + d.z};
         int cell = int(center.x / 20) + 8 * int(center.y / 20) + 64 * int(center.z / 20);
         if (table.pending[cell] < 0) {
@@ -85,7 +97,7 @@ bool propagate(Ray &ray, bool initial, int channels, PairingTable &table, vector
             double cross = density(center, old.position, radius) *
                            density(partner.center, ray.position, partner.R);
             if (cross > 0) {
-                paired_events++;
+                stats.paired_events++;
                 double swap_probability =
                     cross / (cross + partner.q * density(center, ray.position, radius));
                 for (int channel = 0; channel < channels; channel++) {
@@ -146,17 +158,18 @@ Launch launch_detector(Ray &ray, int first_response) {
         initial_weights[channel] =
             response_type ? (material <= 3 ? .02 : .04) / absorption[material] * 4.5 : 4.5;
         if (continuous && in_fuel(origins[channel].x, origins[channel].y, origins[channel].z)) {
-            radii[channel] = min({origins[channel].x, origins[channel].y,
-                                  boundary_distance(origins[channel], true)});
+            radii[channel] = std::min({origins[channel].x, origins[channel].y,
+                                       boundary_distance(origins[channel], true)});
         }
     }
     if (!initial_weights[selected]) {
         return Launch::absorbed;
     }
-    starts++;
+    stats.starts++;
     ray.position = origins[selected];
-    double screening = sqrt(.02), scaled_radius = screening * radii[selected];
-    if (continuous && scaled_radius > .001 && uniform01() > scaled_radius / sinh(scaled_radius)) {
+    double screening = std::sqrt(.02), scaled_radius = screening * radii[selected];
+    if (continuous && scaled_radius > .001 &&
+        uniform01() > scaled_radius / std::sinh(scaled_radius)) {
         auto d = random_displacement(radial(scaled_radius) / screening);
         ray.position.x += d.x;
         ray.position.y += d.y;
@@ -166,13 +179,13 @@ Launch launch_detector(Ray &ray, int first_response) {
         int hits = 0;
         for (int channel = 0; channel < count; channel++) {
             if (initial_weights[channel] && screening * radii[channel] > .001) {
-                double distance = sqrt(sq(ray.position.x - origins[channel].x) +
-                                       sq(ray.position.y - origins[channel].y) +
-                                       sq(ray.position.z - origins[channel].z));
+                double distance = std::sqrt(sq(ray.position.x - origins[channel].x) +
+                                            sq(ray.position.y - origins[channel].y) +
+                                            sq(ray.position.z - origins[channel].z));
                 if (distance < radii[channel]) {
                     double density_weight =
-                        sinh(screening * (radii[channel] - distance)) /
-                        (max(distance, 1e-14) * sinh(screening * radii[channel]));
+                        std::sinh(screening * (radii[channel] - distance)) /
+                        (std::max(distance, 1e-14) * std::sinh(screening * radii[channel]));
                     mass += density_weight;
                     ray.weights[channel] = density_weight * initial_weights[channel];
                     hits++;
@@ -182,7 +195,7 @@ Launch launch_detector(Ray &ray, int first_response) {
         if (!mass) {
             return Launch::invalid_density;
         }
-        shared += hits > 1;
+        stats.shared += hits > 1;
         for (int channel = 0; channel < count; channel++) {
             ray.weights[channel] *= count / mass;
         }
@@ -204,8 +217,8 @@ Launch launch_detector(Ray &ray, int first_response) {
 }
 
 struct Population {
-    vector<Ray> parents, survivors;
-    vector<double> cdf, lineage;
+    std::vector<Ray> parents, survivors;
+    std::vector<double> cdf, lineage;
     int size = 0;
     double total = 0, squared_sum = 0;
 
@@ -253,15 +266,15 @@ struct Population {
             }
         }
         for (int channel = 0; channel < channels; ++channel) {
-            cout << first_response + channel << ',' << generation << ',' << setprecision(13)
-                 << scale * response[channel] / total << '\n';
+            std::cout << first_response + channel << ',' << generation << ','
+                      << std::setprecision(13) << scale * response[channel] / total << '\n';
         }
-        cout.flush();
+        std::cout.flush();
     }
 
     void diagnostics(int first_response, int generation) {
         const double ess = total * total / squared_sum;
-        fill(lineage.begin(), lineage.end(), 0.);
+        std::fill(lineage.begin(), lineage.end(), 0.);
         for (int i = 0; i < size; ++i) {
             lineage[survivors[i].root] += mass(i) / total;
         }
@@ -272,8 +285,8 @@ struct Population {
             roots += fraction > 0;
         }
         // Last column preserves the historical resampling flag (always on here).
-        cerr << first_response << ',' << generation << ',' << ess << ',' << roots << ','
-             << 1 / sum_squares << ",1\n";
+        std::cerr << first_response << ',' << generation << ',' << ess << ',' << roots << ','
+                  << 1 / sum_squares << ",1\n";
     }
 
     void resample() {
@@ -338,19 +351,10 @@ int run_batch(Population &population, int first_response, int generations) {
     }
     return 0;
 }
+} // namespace
 
-int main(int argc, char **argv) {
-    if (argc != 5) {
-        return 2;
-    }
-    tip_height = atoi(argv[1]);
-    const int histories = atoi(argv[2]);
-    const int generations = atoi(argv[3]);
-    rng_state = atoll(argv[4]);
-    interface_tolerance = .05;
-    if ((tip_height != 280 && tip_height != 300) || histories < 1 || generations != 40) {
-        return 2;
-    }
+int solve(int histories, int generations) {
+    stats = {};
     Population population(histories);
     for (int first = -normalization_batches; first < height_count * channels_per_height;
          first += first < 0 ? 1 : batch_width) {
@@ -359,13 +363,7 @@ int main(int argc, char **argv) {
             return status;
         }
     }
-    ifstream f("/proc/self/status");
-    string line;
-    while (getline(f, line)) {
-        if (line.find("VmHWM:") == 0) {
-            cerr << line << endl;
-        }
-    }
-    cerr << clock() * 1e-6 << " " << star_hits << " " << transmissions << " " << shared << " "
-         << starts << " " << paired_events << endl;
+    return 0;
 }
+
+} // namespace nmc

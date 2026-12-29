@@ -1,9 +1,16 @@
-#pragma once
+#include "Solver.hpp"
+#include "Material.hpp"
+#include "Random.hpp"
+#include <algorithm>
+#include <cmath>
+
+namespace nmc {
+const bool continuous = false;
 
 // Update the endpoint and material. False denotes leakage from the domain.
 bool fly(Point &p, int group, int &material) {
     constexpr double spacing = 5.;
-    auto snap = [](double z) { return 5 * (floor(z / 5) + .5); };
+    auto snap = [](double z) { return 5 * (std::floor(z / 5) + .5); };
     if (p.x == 40 && p.y == 40) {
         p.x += uniform01() < .5 ? -2.5 : 2.5;
         p.y += uniform01() < .5 ? -2.5 : 2.5;
@@ -15,7 +22,7 @@ bool fly(Point &p, int group, int &material) {
                removal = group ? absorption[material] : (material <= 3 ? .03 : .04);
         // Uniformization: six proposed faces, with rejected events as self-loops.
         double face_bound = 2 * diffusion * (group ? .4 : 2.) / (diffusion + (group ? .4 : 2.));
-        face_bound = max(face_bound, spacing / (1 / .4692 + spacing / (2 * diffusion)));
+        face_bound = std::max(face_bound, spacing / (1 / .4692 + spacing / (2 * diffusion)));
         double draw = uniform01() * (6 * face_bound + removal * spacing * spacing);
         if (draw >= 6 * face_bound) {
             return true;
@@ -40,3 +47,5 @@ bool fly(Point &p, int group, int &material) {
         }
     }
 }
+
+} // namespace nmc
